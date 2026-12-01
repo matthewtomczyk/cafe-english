@@ -1,4 +1,34 @@
-<!doctype html><html lang="en"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><title>Vocational English for Catering</title><link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="images/favicon-16.png"><link rel="apple-touch-icon" sizes="180x180" href="images/favicon-180.png"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Inter:ital,wght@0,400;0,500;0,600;1,400&family=Patrick+Hand&display=swap"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html lang="en"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><title>Vocational English for Catering</title><link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="images/favicon-16.png"><link rel="apple-touch-icon" sizes="180x180" href="images/favicon-180.png"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Inter:ital,wght@0,400;0,500;0,600;1,400&family=Patrick+Hand&display=swap"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
+  /* Group heading inside a multi-part exercise */
+  .group-title{
+    margin:22px 0 10px; font-size:.78rem; text-transform:uppercase; letter-spacing:.06em;
+    color:var(--ink-faint); font-family:"Poppins",sans-serif;
+  }
+  .group-title:first-of-type{ margin-top:0; }
+
+  /* Bins: drag words into category columns */
+  .bins-pool{
+    display:flex; flex-wrap:wrap; gap:8px; padding:14px;
+    background:var(--paper); border:1.5px dashed var(--line-strong); border-radius:10px; min-height:60px;
+  }
+  .bins-pool.over{ border-color:var(--accent-mid); background:var(--accent-soft); }
+  .bins-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:12px; margin-top:16px; }
+  .bins-col{ background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px; }
+  .bins-head{
+    font-family:"Poppins",sans-serif; font-size:.72rem; letter-spacing:.06em; text-transform:uppercase;
+    color:var(--ink-faint); text-align:center; margin:0 0 8px; cursor:pointer;
+  }
+  .bins-drop{
+    min-height:104px; padding:8px; display:flex; flex-direction:column; gap:6px;
+    border:1.5px dashed var(--line-strong); border-radius:8px; background:var(--paper);
+  }
+  .bins-drop.over{ border-color:var(--accent-mid); background:var(--accent-soft); }
+  .bins-col .drag-chip{ font-size:.84rem; padding:6px 10px; width:100%; }
+  .bins-col .drag-chip.correct{ border-color:var(--good); background:var(--good-bg); }
+  .bins-col .drag-chip.incorrect{ border-color:var(--bad); background:var(--bad-bg); }
+  .drag-chip.picked{ outline:2px solid var(--accent-mid); outline-offset:1px; }
+
+</style></head><body>
 <style>
   :root{
     --paper:#FFFFFF;
@@ -611,7 +641,7 @@ function renderMatch(exId, pairs){
     el.onclick = ()=>selectDesc(exId, i, el);
     leftCol.appendChild(el);
   });
-  const letters = 'abcdefghij';
+  const letters = 'abcdefghijklmnopqrstuvwxyz';
   rightShuffled.forEach((key,i)=>{
     const label = pairs.find(p=>p.key===key).label;
     const el = document.createElement('div');
@@ -891,6 +921,127 @@ function resetDrag(exId){
   document.getElementById(exId+'-score').textContent = '';
 }
 
+
+/* ---------- Bins: drag words into category columns ---------- */
+const BINS = {};
+function renderBins(exId, categories, items){
+  BINS[exId] = { categories, items };
+  const pool = document.getElementById(exId+'-pool');
+  const grid = document.getElementById(exId+'-grid');
+  pool.innerHTML = '';
+  grid.innerHTML = '';
+
+  items.forEach((it,i)=>{
+    const chip = document.createElement('div');
+    chip.className = 'drag-chip';
+    chip.draggable = true;
+    chip.dataset.key = 'w'+i;
+    chip.dataset.idx = String(i);
+    chip.textContent = it.text;
+    chip.addEventListener('dragstart', e=>{
+      e.dataTransfer.setData('text/plain', chip.dataset.key);
+      e.dataTransfer.effectAllowed = 'move';
+      chip.classList.add('dragging');
+      document.querySelectorAll('.drag-chip.picked').forEach(c=>c.classList.remove('picked'));
+    });
+    chip.addEventListener('dragend', ()=>chip.classList.remove('dragging'));
+    chip.addEventListener('click', ()=>{
+      /* click fallback: pick a word, then click a column to drop it there */
+      const wasPicked = chip.classList.contains('picked');
+      document.querySelectorAll('#'+exId+' .drag-chip.picked').forEach(c=>c.classList.remove('picked'));
+      if(!wasPicked) chip.classList.add('picked');
+    });
+    pool.appendChild(chip);
+  });
+
+  categories.forEach(cat=>{
+    const col = document.createElement('div');
+    col.className = 'bins-col';
+    col.dataset.cat = cat;
+    col.innerHTML = '<div class="bins-head">'+cat+'</div><div class="bins-drop" data-cat="'+cat+'"></div>';
+    const drop = col.querySelector('.bins-drop');
+    const head = col.querySelector('.bins-head');
+
+    const place = chip=>{
+      if(!chip) return;
+      drop.appendChild(chip);
+      chip.classList.remove('picked');
+    };
+
+    head.addEventListener('click', ()=>{
+      const picked = document.querySelector('#'+exId+' .drag-chip.picked');
+      if(picked) place(picked);
+    });
+    drop.addEventListener('click', ()=>{
+      const picked = document.querySelector('#'+exId+' .drag-chip.picked');
+      if(picked) place(picked);
+    });
+    drop.addEventListener('dragover', e=>{
+      e.preventDefault();
+      drop.classList.add('over');
+      const dragging = document.querySelector('.drag-chip.dragging');
+      if(dragging) place(dragging);
+    });
+    drop.addEventListener('dragleave', ()=>drop.classList.remove('over'));
+    drop.addEventListener('drop', e=>{
+      e.preventDefault();
+      drop.classList.remove('over');
+      const key = e.dataTransfer.getData('text/plain');
+      const chip = key ? document.querySelector('#'+exId+' .drag-chip[data-key="'+key+'"]')
+                       : document.querySelector('.drag-chip.dragging');
+      place(chip);
+    });
+    grid.appendChild(col);
+  });
+
+  pool.addEventListener('dragover', e=>{ e.preventDefault(); pool.classList.add('over'); });
+  pool.addEventListener('dragleave', ()=>pool.classList.remove('over'));
+  pool.addEventListener('drop', e=>{
+    e.preventDefault();
+    pool.classList.remove('over');
+    const key = e.dataTransfer.getData('text/plain');
+    const chip = key ? document.querySelector('#'+exId+' .drag-chip[data-key="'+key+'"]')
+                     : document.querySelector('.drag-chip.dragging');
+    if(chip) pool.appendChild(chip);
+  });
+}
+function chipColumn(exId, chip){
+  const col = chip.closest('.bins-col');
+  return col ? col.dataset.cat : null;
+}
+function checkBins(exId){
+  const state = BINS[exId];
+  let correct = 0;
+  state.items.forEach((it,i)=>{
+    const chip = document.querySelector('#'+exId+' .drag-chip[data-idx="'+i+'"]');
+    if(!chip) return;
+    const ok = chipColumn(exId, chip) === it.cat;
+    chip.classList.remove('correct','incorrect');
+    chip.classList.add(ok?'correct':'incorrect');
+    if(ok) correct++;
+  });
+  const scoreEl = document.getElementById(exId+'-score');
+  scoreEl.textContent = correct+' / '+state.items.length+' correct';
+  scoreEl.classList.toggle('done', correct===state.items.length);
+}
+function revealBins(exId){
+  const state = BINS[exId];
+  state.items.forEach((it,i)=>{
+    const chip = document.querySelector('#'+exId+' .drag-chip[data-idx="'+i+'"]');
+    const drop = document.querySelector('#'+exId+' .bins-drop[data-cat="'+it.cat+'"]');
+    if(chip && drop){ drop.appendChild(chip); chip.classList.remove('incorrect'); chip.classList.add('correct'); }
+  });
+  document.getElementById(exId+'-score').textContent = 'Answers revealed';
+}
+function resetBins(exId){
+  const pool = document.getElementById(exId+'-pool');
+  document.querySelectorAll('#'+exId+' .drag-chip').forEach(c=>{
+    pool.appendChild(c);
+    c.classList.remove('correct','incorrect','picked');
+  });
+  document.getElementById(exId+'-score').textContent = '';
+}
+
 /* ---------- Ordering exercise (write the position number) ---------- */
 const ORDER = {};
 function renderOrder(exId, items){
@@ -1136,28 +1287,39 @@ const TOPICS = [
           id: 'u1exConv',
           tag: '1.4',
           title: "Complete the conversations",
-          instr: "Complete the conversations with the words below.",
-          bank: ["egg", "else", "Espresso", "help", "Here", "How", "mineral", "Still", "Sugar", "White", "With"],
-          lines: [
-            "A: Yes. Can I have a {0} water, please?",
-            "B: OK. {1} or sparkling?",
-            "A: Sparkling, please.",
-            "B: OK.",
-            "A: {2} much is that?",
-            "B: Two euros.",
-            "A: Can I {3} you?",
-            "B: Can I have an {4} sandwich, please?",
-            "A: OK. {5} or brown bread?",
-            "B: Brown, please.",
-            "A: Anything {6}?",
-            "B: A coffee, please.",
-            "A: {7}, Americano or cappuccino?",
-            "B: Americano, please.",
-            "A: {8} milk?",
-            "B: Yes, please.",
-            "A: {9}?",
-            "B: No, thanks.",
-            "A: OK. {10} you are."
+          instr: "Complete the two conversations with the words below.",
+          groups: [
+            {
+              title: "Dialogue 1",
+              bank: ["How", "mineral", "Still"],
+              lines: [
+                "A: Yes. Can I have a {0} water, please?",
+                "B: OK. {1} or sparkling?",
+                "A: Sparkling, please.",
+                "B: OK.",
+                "A: {2} much is that?",
+                "B: Two euros."
+              ]
+            },
+            {
+              title: "Dialogue 2",
+              bank: ["egg", "else", "Espresso", "help", "Here", "Sugar", "White", "With"],
+              lines: [
+                "A: Can I {3} you?",
+                "B: Can I have an {4} sandwich, please?",
+                "A: OK. {5} or brown bread?",
+                "B: Brown, please.",
+                "A: Anything {6}?",
+                "B: A coffee, please.",
+                "A: {7}, Americano or cappuccino?",
+                "B: Americano, please.",
+                "A: {8} milk?",
+                "B: Yes, please.",
+                "A: {9}?",
+                "B: No, thanks.",
+                "A: OK. {10} you are."
+              ]
+            }
           ],
           answers: [
             ["mineral", "mineral water"],
@@ -1167,10 +1329,10 @@ const TOPICS = [
             ["egg"],
             ["White", "white"],
             ["else"],
-            ["Here", "here", "Espresso", "espresso"],
+            ["Espresso", "espresso"],
             ["With", "with"],
             ["Sugar", "sugar"],
-            ["Thank", "thank"]
+            ["Here", "here"]
           ]
         },
         {
@@ -1312,7 +1474,7 @@ const TOPICS = [
           tag: '1.9',
           title: "Fill in the blanks with the words below",
           instr: "Zoe and her friends are reading the menu in the cafe.",
-          bank: ["better", "how", "medium", "fries", "menu", "pumpkin pies", "order", "taste"],
+          bank: ["better", "How", "medium", "fries", "menu", "pumpkin pies", "order", "taste"],
           lines: [
             "Waitress: May I take your {0}?",
             "Cathy: Yes. I'd like the ham and cheese sandwich.",
@@ -1366,19 +1528,38 @@ const TOPICS = [
 <p>I saw that the proprietor had managed to pacify the two angry customers. Fresh food and drinks were brought to their table. They sat down again and continued their breakfast. Meanwhile, the waitress who had shown us to our table earlier swept up the broken china.</p>`
     },
     {
-      type: 'terms',
-      items: [
-        "<b>proprietor</b> &ndash; the owner of a business establishment, a hotel, etc.",
-        "<b>scar</b> &ndash; a mark left by a healed wound, sore, or burn",
-        "<b>to sweep</b> &ndash; to move or remove (dust, dirt, etc.) with or as if with a broom or brush",
-        "<b>to pacify</b> &ndash; to bring or restore to a state of peace or calm",
-        "<b>commotion</b> &ndash; violent or tumultuous motion; agitation; noisy disturbance",
-        "<b>brawl</b> &ndash; an angry, rough, noisy fight, especially one under the influence of alcohol",
-        "<b>to ensue</b> &ndash; to follow in order; come afterward, especially in immediate succession",
-        "<b>hurriedly</b> &ndash; in a way that is done very quickly or too quickly",
-        "<b>unruly</b> &ndash; difficult to control; not obeying rules",
-        "<b>to glance</b> &ndash; to give a quick, short look",
-        "<b>china</b> &ndash; high-quality clay shaped and heated to make it hard, or objects made from it, such as cups and plates"
+      type: 'vocab',
+      html: `<p style="margin:0; font-size:0.95rem; line-height:1.7;">
+<strong>proprietor</strong> &ndash; the owner of a business establishment, a hotel, etc.<br>
+<strong>scar</strong> &ndash; a mark left by a healed wound, sore, or burn<br>
+<strong>to sweep</strong> &ndash; to move or remove (dust, dirt, etc.) with or as if with a broom or brush<br>
+<strong>to pacify</strong> &ndash; to bring or restore to a state of peace or calm<br>
+<strong>commotion</strong> &ndash; violent or tumultuous motion; agitation; noisy disturbance<br>
+<strong>brawl</strong> &ndash; an angry, rough, noisy fight, especially one under the influence of alcohol<br>
+<strong>to ensue</strong> &ndash; to follow in order; come afterward, especially in immediate succession<br>
+<strong>hurriedly</strong> &ndash; in a way that is done very quickly or too quickly<br>
+<strong>unruly</strong> &ndash; difficult to control; not obeying rules<br>
+<strong>to glance</strong> &ndash; to give a quick, short look<br><strong>china</strong> &ndash; high-quality clay shaped and heated to make it hard, or objects made from it, such as cups and plates
+</p>`
+    },
+    {
+      type: 'exercise',
+      exercises: [
+        {
+          type: 'choice',
+          id: 'u2ex8',
+          tag: '2.1',
+          title: "True or false on the basis of the text \"Breakfast\"",
+          instr: "Read the text \"Breakfast\" again and choose the correct answer.",
+          qs: [
+            { text: "The word 'These' refers to the...", options: ["tables", "cups and plates", "two angry customers", "dead fly and the food"], suffix: "", answer: "cups and plates" },
+            { text: "The fourth paragraph tells us that the owner of the restaurant was...", options: ["sorry for what had happened", "angry with the two customers", "unsure of what to do to calm the two customers", "disappointed that the men created problems in the restaurant"], suffix: "", answer: "sorry for what had happened" },
+            { text: "The word 'ensue' can best be replaced by...", options: ["occur", "debut", "initiate", "take off"], suffix: ".", answer: "occur" },
+            { text: "\"That was probably the quietest and fastest breakfast my family ever had\" tells us that the writer and his family...", options: ["often talked while they ate", "ordered a lot of food each time they ate out", "often ate silently and that day was no exception", "usually did not like to be disturbed while they ate"], suffix: ".", answer: "often ate silently and that day was no exception" },
+            { text: "The following statements are true except...", options: ["the two customers did not have to pay for their food", "the writer and his family ate their food without a word", "one of the waitresses cleared up the mess on the floor", "many customers ran out of the restaurant without paying"], suffix: ".", answer: "many customers ran out of the restaurant without paying" },
+            { text: "Which word describes the atmosphere at the restaurant when the angry customer found a dead fly in his food?", options: ["sad", "tense", "happy", "distracted"], suffix: ".", answer: "tense" }
+          ]
+        },
       ]
     },
     {
@@ -1392,15 +1573,33 @@ const TOPICS = [
 <p><strong>Tipping.</strong> Tipping in England is optional. You will tip if you are satisfied with the meal and service, which is generally about 10%. If you are dissatisfied, you do not need to tip and this is quite common. In America, a tip of 15&ndash;20% is generally mandatory. For American waiters, tipping is the main source of their income. Even if the service is bad you should still tip, but it makes sense to give a smaller tip.</p>`
     },
     {
-      type: 'terms',
-      items: [
-        "<b>tap</b> &ndash; a device that controls the flow of liquid, especially water, from a pipe",
-        "<b>sparkling</b> &ndash; a sparkling drink contains many small bubbles of gas",
-        "<b>proactively</b> &ndash; in a way that causes change by taking action, rather than reacting to changes",
-        "<b>chatty</b> &ndash; liking to talk a lot in a friendly, informal way",
-        "<b>to waive</b> &ndash; to dismiss with or as if with a wave of the hand",
-        "<b>to reel off</b> &ndash; to recite or write fluently and without apparent effort",
-        "<b>to imply</b> &ndash; to indicate or suggest without being explicitly stated"
+      type: 'vocab',
+      html: `<p style="margin:0; font-size:0.95rem; line-height:1.7;">
+<strong>tap</strong> &ndash; a device that controls the flow of liquid, especially water, from a pipe<br>
+<strong>sparkling</strong> &ndash; a sparkling drink contains many small bubbles of gas<br>
+<strong>proactively</strong> &ndash; in a way that causes change by taking action, rather than reacting to changes<br>
+<strong>chatty</strong> &ndash; liking to talk a lot in a friendly, informal way<br>
+<strong>to waive</strong> &ndash; to dismiss with or as if with a wave of the hand<br>
+<strong>to reel off</strong> &ndash; to recite or write fluently and without apparent effort<br><strong>to imply</strong> &ndash; to indicate or suggest without being explicitly stated
+</p>`
+    },
+    {
+      type: 'exercise',
+      exercises: [
+        {
+          type: 'choice',
+          id: 'u2ex9',
+          tag: '2.2',
+          title: "Answer the questions on the basis of the text",
+          instr: "Read the text \"What a British Person Should Know When Eating Out in America\" again and choose the correct answer.",
+          qs: [
+            { text: "What would a waiter ask first in an American restaurant?", options: ["Whether you would like water or soft drink", "Whether you would like bottled or tap water", "Whether you would like coffee", "Whether you would like a cocktail"], suffix: "", answer: "Whether you would like bottled or tap water" },
+            { text: "What is a waiter in Britain less likely to do?", options: ["Check on customers", "Ask for tips", "Bring the menu", "Take an order"], suffix: "", answer: "Check on customers" },
+            { text: "What are British customers less likely to do when eating out?", options: ["Order salad without tomato", "Order hamburger without mayonnaise", "Substitute the drink", "Substitute the menu"], suffix: "", answer: "Substitute the menu" },
+            { text: "How do customers pick up the bill in British restaurants?", options: ["Wait until a waiter comes", "Put money on the table", "Raise a hand and wave", "Go to the cashier"], suffix: "", answer: "Put money on the table" },
+            { text: "How much should you tip a waiter in America?", options: ["Less than $10", "About 10%", "Between $15 and $20", "Between 15 and 20%"], suffix: ".", answer: "Between 15 and 20%" }
+          ]
+        }
       ]
     },
     {
@@ -1409,7 +1608,7 @@ const TOPICS = [
         {
           type: 'cloze',
           id: 'u2ex1',
-          tag: '2.1',
+          tag: '2.3',
           title: "Use the words to complete the sentences",
           instr: "Complete the dialogue with the words below.",
           bank: ["bill", "bottle", "dessert", "drinks", "fish and chips", "hungry", "menu", "non-smoker", "order", "table"],
@@ -1433,7 +1632,7 @@ const TOPICS = [
         {
           type: 'cloze',
           id: 'u2ex2',
-          tag: '2.2',
+          tag: '2.4',
           title: "Complete the sentences with the pairs of words",
           instr: "Complete the sentences with the pairs of words below.",
           lines: [
@@ -1455,7 +1654,7 @@ const TOPICS = [
         {
           type: 'match',
           id: 'u2ex3',
-          tag: '2.3',
+          tag: '2.5',
           title: "Match the parts of the meal with their descriptions",
           instr: "Match each part of the meal with the right description.",
           leftLabel: "Part of the meal",
@@ -1470,11 +1669,11 @@ const TOPICS = [
           ]
         },
         {
-          type: 'sort',
+          type: 'bins',
           id: 'u2ex4',
-          tag: '2.4',
+          tag: '2.6',
           title: "Put the words into the correct columns",
-          instr: "Choose the correct column for every dish or drink.",
+          instr: "Drag every dish or drink into the correct column.",
           categories: ["STARTERS", "MAIN COURSE", "SIDE DISHES", "DESSERTS", "DRINKS"],
           items: [
             { text: "coffee", cat: "DRINKS" },
@@ -1508,7 +1707,7 @@ const TOPICS = [
         {
           type: 'choice',
           id: 'u2ex5',
-          tag: '2.5',
+          tag: '2.7',
           title: "Choose the correct word",
           instr: "Fill in each blank with the correct word. If both words can be used, choose the one that sounds more natural in each situation.",
           qs: [
@@ -1527,7 +1726,7 @@ const TOPICS = [
         {
           type: 'choice',
           id: 'u2ex6',
-          tag: '2.6',
+          tag: '2.8',
           title: "Choose the correct word (II)",
           instr: "Fill in each blank with the correct word. If both words can be used, choose the one that sounds more natural in each situation.",
           qs: [
@@ -1546,7 +1745,7 @@ const TOPICS = [
         {
           type: 'choice',
           id: 'u2ex7',
-          tag: '2.7',
+          tag: '2.9',
           title: "Choose the word that best fits the sentence",
           instr: "Choose the best answer for each sentence.",
           qs: [
@@ -1562,35 +1761,6 @@ const TOPICS = [
             { text: "We're not paying together. We are on separate ...", options: ["pay", "checks"], suffix: ".", answer: "checks" }
           ]
         },
-        {
-          type: 'choice',
-          id: 'u2ex8',
-          tag: '2.8',
-          title: "True or false on the basis of the text \"Breakfast\"",
-          instr: "Read the text \"Breakfast\" again and choose the correct answer.",
-          qs: [
-            { text: "The word 'These' refers to the...", options: ["tables", "cups and plates", "two angry customers", "dead fly and the food"], suffix: "", answer: "cups and plates" },
-            { text: "The fourth paragraph tells us that the owner of the restaurant was...", options: ["sorry for what had happened", "angry with the two customers", "unsure of what to do to calm the two customers", "disappointed that the men created problems in the restaurant"], suffix: "", answer: "sorry for what had happened" },
-            { text: "The word 'ensue' can best be replaced by...", options: ["occur", "debut", "initiate", "take off"], suffix: ".", answer: "occur" },
-            { text: "\"That was probably the quietest and fastest breakfast my family ever had\" tells us that the writer and his family...", options: ["often talked while they ate", "ordered a lot of food each time they ate out", "often ate silently and that day was no exception", "usually did not like to be disturbed while they ate"], suffix: ".", answer: "often ate silently and that day was no exception" },
-            { text: "The following statements are true except...", options: ["the two customers did not have to pay for their food", "the writer and his family ate their food without a word", "one of the waitresses cleared up the mess on the floor", "many customers ran out of the restaurant without paying"], suffix: ".", answer: "many customers ran out of the restaurant without paying" },
-            { text: "Which word describes the atmosphere at the restaurant when the angry customer found a dead fly in his food?", options: ["sad", "tense", "happy", "distracted"], suffix: ".", answer: "tense" }
-          ]
-        },
-        {
-          type: 'choice',
-          id: 'u2ex9',
-          tag: '2.9',
-          title: "Answer the questions on the basis of the text",
-          instr: "Read the text \"What a British Person Should Know When Eating Out in America\" again and choose the correct answer.",
-          qs: [
-            { text: "What would a waiter ask first in an American restaurant?", options: ["Whether you would like water or soft drink", "Whether you would like bottled or tap water", "Whether you would like coffee", "Whether you would like a cocktail"], suffix: "", answer: "Whether you would like bottled or tap water" },
-            { text: "What is a waiter in Britain less likely to do?", options: ["Check on customers", "Ask for tips", "Bring the menu", "Take an order"], suffix: "", answer: "Check on customers" },
-            { text: "What are British customers less likely to do when eating out?", options: ["Order salad without tomato", "Order hamburger without mayonnaise", "Substitute the drink", "Substitute the menu"], suffix: "", answer: "Substitute the menu" },
-            { text: "How do customers pick up the bill in British restaurants?", options: ["Wait until a waiter comes", "Put money on the table", "Raise a hand and wave", "Go to the cashier"], suffix: "", answer: "Put money on the table" },
-            { text: "How much should you tip a waiter in America?", options: ["Less than $10", "About 10%", "Between $15 and $20", "Between 15 and 20%"], suffix: ".", answer: "Between 15 and 20%" }
-          ]
-        }
       ]
     },
     {
@@ -1809,15 +1979,33 @@ const TOPICS = [
 <p><strong>Working in a restaurant or bar under 18:</strong> You can serve alcohol in a restaurant if you're 16 or 17 as long as the alcohol is drunk with a meal. You can also serve alcohol in a bar, but the licence holder or bar manager needs to approve the sale. You may be restricted to selling alcohol in sealed containers (e.g. cans or bottles) in some areas.</p>`
     },
     {
-      type: 'terms',
-      items: [
-        "<b>fine</b> &ndash; a sum of money imposed as punishment for an offence",
-        "<b>premises</b> &ndash; the land and buildings owned by someone, especially by a company or organisation",
-        "<b>primarily</b> &ndash; essentially; mostly; chiefly; at first; originally",
-        "<b>licence</b> &ndash; an official document that gives you permission to own, do, or use something",
-        "<b>to approve</b> &ndash; to have a positive opinion of someone or something",
-        "<b>to restrict</b> &ndash; to limit the movements or actions of someone, or to limit or prevent something",
-        "<b>can</b> &ndash; a closed metal container, especially cylinder-shaped, in which some types of drink and food are sold"
+      type: 'vocab',
+      html: `<p style="margin:0; font-size:0.95rem; line-height:1.7;">
+<strong>fine</strong> &ndash; a sum of money imposed as punishment for an offence<br>
+<strong>premises</strong> &ndash; the land and buildings owned by someone, especially by a company or organisation<br>
+<strong>primarily</strong> &ndash; essentially; mostly; chiefly; at first; originally<br>
+<strong>licence</strong> &ndash; an official document that gives you permission to own, do, or use something<br>
+<strong>to approve</strong> &ndash; to have a positive opinion of someone or something<br>
+<strong>to restrict</strong> &ndash; to limit the movements or actions of someone, or to limit or prevent something<br><strong>can</strong> &ndash; a closed metal container, especially cylinder-shaped, in which some types of drink and food are sold
+</p>`
+    },
+    {
+      type: 'exercise',
+      exercises: [
+        {
+          type: 'open',
+          id: 'u3ex9',
+          tag: '3.1',
+          title: "Reading: answer the questions about \"Alcohol and Young People\"",
+          instr: "Answer the questions according to the text. Write your answer in the box, then check the sample answer.",
+          qs: [
+            { q: "1. You and your friend are both 17 and you go to a pizzeria. Can you have a glass of wine with the pizza?", model: "Yes, you can drink (but not buy) beer, wine or cider with a meal, because you are accompanied by an adult." },
+            { q: "2. Can a 17-year-old person go alone to a pub?", model: "No. A person under 18 must be accompanied by an adult in premises that are used mainly for selling alcohol." },
+            { q: "3. Can a 17-year-old person sell and serve alcohol in a nightclub?", model: "No. A person under 18 cannot be employed to sell alcohol in a bar, because the sale needs the approval of the licence holder or the bar manager." },
+            { q: "4. Can you sell beer in bottles everywhere in the UK if you're under 18?", model: "No. It is against the law for someone to sell alcohol to a person under 18, and in some areas you may only sell alcohol in sealed containers." },
+            { q: "5. What are the rules of buying and selling alcohol in your country?", model: "Your own answer. Compare it with the rules in the UK: under 18 you cannot buy, be sold or drink alcohol in public." }
+          ]
+        },
       ]
     },
     {
@@ -1851,14 +2039,37 @@ const TOPICS = [
 <b>Bartender:</b> It's been about three years now. I love this job...</p>`
     },
     {
-      type: 'terms',
-      items: [
-        "<b>complaint</b> &ndash; an expression of discontent, regret, pain, censure, resentment, or grief; fault-finding",
-        "<b>ache</b> &ndash; a continuous, dull pain (in contrast to a sharp, sudden, or sporadic pain)",
-        "<b>ashtray</b> &ndash; a container for tobacco ash from smokers",
-        "<b>sip</b> &ndash; a small taste of a liquid; a small quantity taken by sipping",
-        "<b>savory</b> &ndash; having a salty, spicy, or piquant flavour; not sweet",
-        "<b>stale</b> &ndash; not fresh; flat, as beverages; dry or hardened, as bread"
+      type: 'vocab',
+      html: `<p style="margin:0; font-size:0.95rem; line-height:1.7;">
+<strong>complaint</strong> &ndash; an expression of discontent, regret, pain, censure, resentment, or grief; fault-finding<br>
+<strong>ache</strong> &ndash; a continuous, dull pain (in contrast to a sharp, sudden, or sporadic pain)<br>
+<strong>ashtray</strong> &ndash; a container for tobacco ash from smokers<br>
+<strong>sip</strong> &ndash; a small taste of a liquid; a small quantity taken by sipping<br>
+<strong>savory</strong> &ndash; having a salty, spicy, or piquant flavour; not sweet<br><strong>stale</strong> &ndash; not fresh; flat, as beverages; dry or hardened, as bread
+</p>`
+    },
+    {
+      type: 'exercise',
+      exercises: [
+        {
+          type: 'choice',
+          id: 'u3ex10',
+          tag: '3.2',
+          title: "Reading: choose the correct answer to \"A Drink at the Bar\"",
+          instr: "Choose the correct answer to these questions based on the dialogue. Each question has only one correct answer.",
+          qs: [
+            { text: "What kind of day has it been for Mr Jackson?", options: ["A relaxing day", "A holiday", "A stressful day"], suffix: ".", answer: "A stressful day" },
+            { text: "What's Mr Jackson's first complaint?", options: ["About his aching feet", "About the bartender taking so long", "About his whiskey sour"], suffix: ".", answer: "About his aching feet" },
+            { text: "Which drink does Mr Jackson order?", options: ["A beer", "A whisky sour", "A glass of wine"], suffix: ".", answer: "A whisky sour" },
+            { text: "What does Mr Jackson need?", options: ["An ashtray", "A towel", "A cigarette lighter"], suffix: ".", answer: "An ashtray" },
+            { text: "Why are Mr Jackson's feet aching?", options: ["He's been walking around town to get to meetings", "He's been working out at the gym", "He's been shopping"], suffix: ".", answer: "He's been walking around town to get to meetings" },
+            { text: "What kind of snacks does the bartender have?", options: ["Mini pizzas", "Nuts and crackers", "Olives"], suffix: ".", answer: "Nuts and crackers" },
+            { text: "What does Mr Jackson ask for with his drink?", options: ["A shot glass", "A stirrer", "A napkin"], suffix: ".", answer: "A stirrer" },
+            { text: "What does Mr Jackson complain about?", options: ["The stale peanuts", "The spicy peanuts", "The tasty peanuts"], suffix: ".", answer: "The stale peanuts" },
+            { text: "What does the bartender offer to keep Mr Jackson happy?", options: ["A small sandwich", "A handshake", "A drink on the house"], suffix: ".", answer: "A drink on the house" },
+            { text: "Which type of whisky would Mr Jackson like in his drink?", options: ["Smithson", "Old Kentucky", "Jack Daniel's"], suffix: ".", answer: "Jack Daniel's" }
+          ]
+        }
       ]
     },
     {
@@ -1867,7 +2078,7 @@ const TOPICS = [
         {
           type: 'cloze',
           id: 'u3ex1',
-          tag: '3.1',
+          tag: '3.3',
           title: "Vocabulary: fill in each blank with the best word",
           instr: "Fill in each blank with the proper (best) response from the list.",
           bank: ["creation", "pitcher", "tap", "sure", "call", "potent", "parts", "part", "serve", "glasses", "get"],
@@ -1891,7 +2102,7 @@ const TOPICS = [
         {
           type: 'cloze',
           id: 'u3ex2',
-          tag: '3.2',
+          tag: '3.4',
           title: "Vocabulary: fill in the gaps with the given words",
           instr: "Fill in each blank with the proper (best) response from the list.",
           bank: ["allowed", "special", "mix", "round", "bottled", "cut", "be", "water", "disturb", "shooters"],
@@ -1915,7 +2126,7 @@ const TOPICS = [
         {
           type: 'choice',
           id: 'u3ex3',
-          tag: '3.3',
+          tag: '3.5',
           title: "Choose the best response",
           instr: "Choose the best response for each question.",
           qs: [
@@ -1934,7 +2145,7 @@ const TOPICS = [
         {
           type: 'choice',
           id: 'u3ex4',
-          tag: '3.4',
+          tag: '3.6',
           title: "Choose the best response (II)",
           instr: "Choose the best response for each question.",
           qs: [
@@ -1953,7 +2164,7 @@ const TOPICS = [
         {
           type: 'match',
           id: 'u3ex5',
-          tag: '3.5',
+          tag: '3.7',
           title: "Match the words with their descriptions",
           instr: "Match each word of the list with its description.",
           leftLabel: "Word",
@@ -1983,7 +2194,7 @@ const TOPICS = [
         {
           type: 'cloze',
           id: 'u3ex6',
-          tag: '3.6',
+          tag: '3.8',
           title: "Use of English: adverbs",
           instr: "Put the following adverbs in the right spaces. <a href='https://www.usinggrammar.com/english-grammar/adverbs.php' target='_blank' rel='noopener'>Useful grammar link</a>",
           bank: ["badly", "carefully", "easily", "fast", "hard", "quietly", "slowly", "well"],
@@ -2004,7 +2215,7 @@ const TOPICS = [
         {
           type: 'choice',
           id: 'u3ex7',
-          tag: '3.7',
+          tag: '3.9',
           title: "Use of English: \"good\" or \"well\"",
           instr: "Put \"good\" or \"well\" in the spaces. <a href='https://www.grammarly.com/blog/good-well/' target='_blank' rel='noopener'>Useful grammar link</a>",
           qs: [
@@ -2023,7 +2234,7 @@ const TOPICS = [
         {
           type: 'cloze',
           id: 'u3ex8',
-          tag: '3.8',
+          tag: '3.10',
           title: "Use of English: active or passive form",
           instr: "Make the correct active or passive form of the verb in brackets. <a href='https://learnenglish.britishcouncil.org/grammar/english-grammar-reference/active-passive-voice' target='_blank' rel='noopener'>Useful grammar link</a>",
           lines: [
@@ -2034,39 +2245,6 @@ const TOPICS = [
             ["is served"], ["requires"], ["work"], ["are"], ["will come"], ["want"]
           ]
         },
-        {
-          type: 'open',
-          id: 'u3ex9',
-          tag: '3.9',
-          title: "Reading: answer the questions about \"Alcohol and Young People\"",
-          instr: "Answer the questions according to the text. Write your answer in the box, then check the sample answer.",
-          qs: [
-            { q: "1. You and your friend are both 17 and you go to a pizzeria. Can you have a glass of wine with the pizza?", model: "Yes, you can drink (but not buy) beer, wine or cider with a meal, because you are accompanied by an adult." },
-            { q: "2. Can a 17-year-old person go alone to a pub?", model: "No. A person under 18 must be accompanied by an adult in premises that are used mainly for selling alcohol." },
-            { q: "3. Can a 17-year-old person sell and serve alcohol in a nightclub?", model: "No. A person under 18 cannot be employed to sell alcohol in a bar, because the sale needs the approval of the licence holder or the bar manager." },
-            { q: "4. Can you sell beer in bottles everywhere in the UK if you're under 18?", model: "No. It is against the law for someone to sell alcohol to a person under 18, and in some areas you may only sell alcohol in sealed containers." },
-            { q: "5. What are the rules of buying and selling alcohol in your country?", model: "Your own answer. Compare it with the rules in the UK: under 18 you cannot buy, be sold or drink alcohol in public." }
-          ]
-        },
-        {
-          type: 'choice',
-          id: 'u3ex10',
-          tag: '3.10',
-          title: "Reading: choose the correct answer to \"A Drink at the Bar\"",
-          instr: "Choose the correct answer to these questions based on the dialogue. Each question has only one correct answer.",
-          qs: [
-            { text: "What kind of day has it been for Mr Jackson?", options: ["A relaxing day", "A holiday", "A stressful day"], suffix: ".", answer: "A stressful day" },
-            { text: "What's Mr Jackson's first complaint?", options: ["About his aching feet", "About the bartender taking so long", "About his whiskey sour"], suffix: ".", answer: "About his aching feet" },
-            { text: "Which drink does Mr Jackson order?", options: ["A beer", "A whisky sour", "A glass of wine"], suffix: ".", answer: "A whisky sour" },
-            { text: "What does Mr Jackson need?", options: ["An ashtray", "A towel", "A cigarette lighter"], suffix: ".", answer: "An ashtray" },
-            { text: "Why are Mr Jackson's feet aching?", options: ["He's been walking around town to get to meetings", "He's been working out at the gym", "He's been shopping"], suffix: ".", answer: "He's been walking around town to get to meetings" },
-            { text: "What kind of snacks does the bartender have?", options: ["Mini pizzas", "Nuts and crackers", "Olives"], suffix: ".", answer: "Nuts and crackers" },
-            { text: "What does Mr Jackson ask for with his drink?", options: ["A shot glass", "A stirrer", "A napkin"], suffix: ".", answer: "A stirrer" },
-            { text: "What does Mr Jackson complain about?", options: ["The stale peanuts", "The spicy peanuts", "The tasty peanuts"], suffix: ".", answer: "The stale peanuts" },
-            { text: "What does the bartender offer to keep Mr Jackson happy?", options: ["A small sandwich", "A handshake", "A drink on the house"], suffix: ".", answer: "A drink on the house" },
-            { text: "Which type of whisky would Mr Jackson like in his drink?", options: ["Smithson", "Old Kentucky", "Jack Daniel's"], suffix: ".", answer: "Jack Daniel's" }
-          ]
-        }
       ]
     },
     {
@@ -2089,7 +2267,7 @@ const TOPICS = [
         {
           type: 'match',
           id: 'u3ex11a',
-          tag: '3.11 a',
+          tag: '3.12 a',
           title: "Idioms and expressions",
           instr: "Read the example sentences and match the words and phrases with their meanings.",
           leftLabel: "Phrase",
@@ -2107,7 +2285,7 @@ const TOPICS = [
         {
           type: 'match',
           id: 'u3ex11b',
-          tag: '3.11 b',
+          tag: '3.12 b',
           title: "Before watching: match the words to their definitions",
           instr: "Match each word with its definition before you watch the video.",
           leftLabel: "Word",
@@ -2127,9 +2305,9 @@ const TOPICS = [
       type: 'video',
       tag: '3.12',
       title: "Listening activities",
-      instr: "Listen to the podcast and mark the sentences true or false according to the text.",
-      link: 'http://learnenglish.britishcouncil.org/en/elementary-podcasts/series-04-episode-09',
-      linkLabel: "Listen to the podcast (4:20&ndash;8:30) at the British Council",
+      instr: "Listen to the recording and mark the sentences true or false according to the text.",
+      audioSrc: 'images/tess_ravi.mp3',
+      meta: 'Recording: Tess and Ravi talk about pubs and beer',
       html: ''
     },
     {
@@ -2138,7 +2316,7 @@ const TOPICS = [
         {
           type: 'choice',
           id: 'u3ex12a',
-          tag: '3.12 a',
+          tag: '3.13',
           title: "True or false",
           instr: "Listen to the text and mark the sentences true or false.",
           qs: [
@@ -2155,7 +2333,7 @@ const TOPICS = [
         {
           type: 'match',
           id: 'u3ex12b',
-          tag: '3.12 b',
+          tag: '3.14',
           title: "Match the words from the podcast to the definitions",
           instr: "Listen to the podcast again and match the words from the podcast to the definitions.",
           leftLabel: "Definition",
@@ -2171,7 +2349,7 @@ const TOPICS = [
         {
           type: 'cloze',
           id: 'u3ex13',
-          tag: '3.13',
+          tag: '3.15',
           title: "Writing test: match the bar equipment to the pictures",
           instr: "Write the name of the bar equipment under each picture.",
           bank: ["Jigger", "Julep glass", "Cobbler shaker", "Highball / Collins", "Muddler", "Hurricane glass", "Coupette", "Mason jar"],
@@ -2200,7 +2378,7 @@ const TOPICS = [
         {
           type: 'cloze',
           id: 'u3ex14',
-          tag: '3.14',
+          tag: '3.16',
           title: "Writing test: insert the words into the sentences",
           instr: "Insert each of the following words into the right sentence.",
           bank: ["part", "on tap", "allowed", "serve", "until", "make", "call", "mix", "disturb", "special", "parts", "get", "have/get", "kitchen"],
@@ -2226,7 +2404,7 @@ const TOPICS = [
         {
           type: 'match',
           id: 'u3ex15',
-          tag: '3.15',
+          tag: '3.17',
           title: "Writing test: match the cocktails to the glassware",
           instr: "Match each group of cocktails with the glassware that is usually used for it.",
           leftLabel: "Cocktails",
@@ -2504,6 +2682,9 @@ function videoCardHtml(b){
     h += '<div class="video-frame"><iframe loading="lazy" src="'+b.src+'" title="'+b.videoTitle+'" ' +
          'allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>';
   }
+  if(b.audioSrc){
+    h += '<div class="audio-player"><audio controls preload="metadata" src="'+b.audioSrc+'">Your browser does not support the audio element. <a href="'+b.audioSrc+'">Download the recording</a>.</audio>'+(b.meta?'<span class="audio-meta">'+b.meta+'</span>':'')+'</div>';
+  }
   if(b.link){
     h += '<p class="video-link"><a class="btn secondary" href="'+b.link+'" target="_blank" rel="noopener">'+b.linkLabel+'</a></p>';
   }
@@ -2516,10 +2697,20 @@ function renderExercise(ex){
   let controls = '';
   if(ex.type==='cloze'){
     controls = '<button class="btn" onclick="checkExercise(\''+ex.id+'\')">Check answers</button> <button class="btn secondary" onclick="revealExercise(\''+ex.id+'\')">Reveal answers</button> <button class="btn secondary" onclick="resetExercise(\''+ex.id+'\')">Reset</button> <span class="score" id="'+ex.id+'-score"></span>';
-    const answerList = ex.images
-      ? '<div class="image-cloze-grid" id="'+ex.id+'-list"></div>'
-      : '<ul class="cloze-list" id="'+ex.id+'-list"></ul>';
-    exDiv.innerHTML = '<h3><span class="exercise-num">'+ex.tag+'</span>'+ex.title+'</h3><p class="instructions">'+ex.instr+'</p>' + (ex.bank ? '<div class="word-bank" id="'+ex.id+'-bank"></div>' : '') + answerList + '<div class="exercise-controls">'+controls+'</div>';
+    let answerList = '', bankHtml = '';
+    if(ex.groups){
+      /* several separate texts, each with its own word list */
+      answerList = ex.groups.map((g,i)=>
+        '<h4 class="group-title">'+g.title+'</h4>' +
+        (g.bank ? '<div class="word-bank" id="'+ex.id+'-bank'+i+'"></div>' : '') +
+        '<ul class="cloze-list" id="'+ex.id+'-list'+i+'"></ul>').join('');
+    } else {
+      answerList = ex.images
+        ? '<div class="image-cloze-grid" id="'+ex.id+'-list"></div>'
+        : '<ul class="cloze-list" id="'+ex.id+'-list"></ul>';
+      bankHtml = ex.bank ? '<div class="word-bank" id="'+ex.id+'-bank"></div>' : '';
+    }
+    exDiv.innerHTML = '<h3><span class="exercise-num">'+ex.tag+'</span>'+ex.title+'</h3><p class="instructions">'+ex.instr+'</p>' + bankHtml + answerList + '<div class="exercise-controls">'+controls+'</div>';
   } else if(ex.type==='match'){
     controls = '<button class="btn secondary" onclick="resetMatch(\''+ex.id+'\')">Reset</button> <span class="score" id="'+ex.id+'-score"></span>';
     exDiv.innerHTML = '<h3><span class="exercise-num">'+ex.tag+'</span>'+ex.title+'</h3><p class="instructions">'+ex.instr+'</p><div class="match-grid"><div class="match-col"><h4>'+ex.leftLabel+'</h4><div id="'+ex.id+'-left"></div></div><div class="match-col"><h4>'+ex.rightLabel+'</h4><div id="'+ex.id+'-right"></div></div></div><div class="exercise-controls">'+controls+'</div>';
@@ -2539,6 +2730,13 @@ function renderExercise(ex){
   } else if(ex.type==='sort'){
     controls = '<button class="btn" onclick="checkSort(\''+ex.id+'\')">Check answers</button> <button class="btn secondary" onclick="revealSort(\''+ex.id+'\')">Reveal answers</button> <button class="btn secondary" onclick="resetSort(\''+ex.id+'\')">Reset</button> <span class="score" id="'+ex.id+'-score"></span>';
     exDiv.innerHTML = '<h3><span class="exercise-num">'+ex.tag+'</span>'+ex.title+'</h3><p class="instructions">'+ex.instr+'</p><ul class="sort-list" id="'+ex.id+'-list"></ul><div class="exercise-controls">'+controls+'</div>';
+  } else if(ex.type==='bins'){
+    controls = '<button class="btn" onclick="checkBins(\''+ex.id+'\')">Check answers</button> <button class="btn secondary" onclick="revealBins(\''+ex.id+'\')">Reveal answers</button> <button class="btn secondary" onclick="resetBins(\''+ex.id+'\')">Reset</button> <span class="score" id="'+ex.id+'-score"></span>';
+    exDiv.innerHTML = '<h3><span class="exercise-num">'+ex.tag+'</span>'+ex.title+'</h3><p class="instructions">'+ex.instr+'</p>' +
+      '<p class="drag-hint">Drag a word into the right column, or tap a word and then tap a column.</p>' +
+      '<div class="bins-pool" id="'+ex.id+'-pool"></div>' +
+      '<div class="bins-grid" id="'+ex.id+'-grid"></div>' +
+      '<div class="exercise-controls">'+controls+'</div>';
   } else if(ex.type==='open'){
     controls = '<button class="btn secondary" onclick="toggleOpenModels(\''+ex.id+'\')">Show / hide sample answers</button> <button class="btn secondary" onclick="resetOpen(\''+ex.id+'\')">Reset</button> <span class="score" id="'+ex.id+'-score"></span>';
     exDiv.innerHTML = '<h3><span class="exercise-num">'+ex.tag+'</span>'+ex.title+'</h3><p class="instructions">'+ex.instr+'</p><ul class="open-list" id="'+ex.id+'-list"></ul><div class="exercise-controls">'+controls+'</div>';
@@ -2609,9 +2807,16 @@ function renderApp(){
     all.forEach(ex=>{
       if(ex.type==='cloze'){
         EX[ex.id] = ex.answers;
-        if(ex.bank) buildBank(ex.id, ex.id+'-bank', ex.bank);
-        if(ex.images) buildImageCloze(ex.id, ex.id+'-list', ex.images);
-        else buildTokenCloze(ex.id, ex.id+'-list', ex.lines);
+        if(ex.groups){
+          ex.groups.forEach((g,i)=>{
+            if(g.bank) buildBank(ex.id, ex.id+'-bank'+i, g.bank);
+            buildTokenCloze(ex.id, ex.id+'-list'+i, g.lines);
+          });
+        } else {
+          if(ex.bank) buildBank(ex.id, ex.id+'-bank', ex.bank);
+          if(ex.images) buildImageCloze(ex.id, ex.id+'-list', ex.images);
+          else buildTokenCloze(ex.id, ex.id+'-list', ex.lines);
+        }
       } else if(ex.type==='match'){
         renderMatch(ex.id, ex.pairs);
       } else if(ex.type==='choice'){
@@ -2622,6 +2827,8 @@ function renderApp(){
         renderDrag(ex.id, ex.items, ex.poolOrder);
       } else if(ex.type==='sort'){
         renderSort(ex.id, ex.categories, ex.items);
+      } else if(ex.type==='bins'){
+        renderBins(ex.id, ex.categories, ex.items);
       } else if(ex.type==='open'){
         renderOpen(ex.id, ex.qs);
       }
